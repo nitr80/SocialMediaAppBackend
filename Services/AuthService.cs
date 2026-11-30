@@ -20,8 +20,6 @@ public class AuthService : IAuthService
     private readonly AppDbContext _appDbContext;
     private readonly JwtOptions _jwtOptions;
 
-    private int tokenLifetimeInMinutes = 60;
-
     public AuthService(AppDbContext appDbContext, IOptions<JwtOptions> options)
     {
         _appDbContext = appDbContext;
@@ -49,7 +47,7 @@ public class AuthService : IAuthService
         {
             Token = HashToken(refreshToken),
             UserId = user.Id,
-            Expires = DateTime.UtcNow.AddDays(7)
+            Expires = DateTime.UtcNow.AddDays(_jwtOptions.RefreshTokenDays)
         };
 
         await _appDbContext.RefreshTokens.AddAsync(refreshTokenEntity, cancellationToken);
@@ -88,7 +86,7 @@ public class AuthService : IAuthService
         {
             Token = HashToken(refreshToken),
             User = user,
-            Expires = DateTime.UtcNow.AddDays(7)
+            Expires = DateTime.UtcNow.AddDays(_jwtOptions.RefreshTokenDays)
         };
 
         await _appDbContext.Users.AddAsync(user, cancellationToken);
@@ -142,7 +140,7 @@ public class AuthService : IAuthService
         {
             Token = HashToken(newRefreshToken),
             UserId = user.Id,
-            Expires = DateTime.UtcNow.AddDays(7)
+            Expires = DateTime.UtcNow.AddDays(_jwtOptions.RefreshTokenDays)
         };
 
         _appDbContext.RefreshTokens.Add(newRefreshEntity);
@@ -194,7 +192,7 @@ public class AuthService : IAuthService
             issuer: _jwtOptions.Issuer,
             audience: _jwtOptions.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(tokenLifetimeInMinutes),
+            expires: DateTime.UtcNow.AddMinutes(_jwtOptions.AccessTokenMinutes),
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
