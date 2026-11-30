@@ -35,6 +35,7 @@ builder.AddObservabilityMetrics();
 builder.WebHost.ConfigureKestrel(serverOptions =>
 {
     serverOptions.AddServerHeader = false;
+    serverOptions.Limits.MaxRequestBodySize = 6L * 1024 * 1024;
 });
 
 var jwtOptions = builder.Configuration.GetSection("JwtOptions");

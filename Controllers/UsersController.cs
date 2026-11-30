@@ -14,6 +14,8 @@ namespace SocialMediaAppBackend.Controllers;
 [Route("[controller]")]
 public class UsersController : ControllerBase
 {
+    private const long MaxProfilePictureRequestSize = 6L * 1024 * 1024;
+
     private readonly IUsersService _usersService;
 
     public UsersController(IUsersService usersService)
@@ -52,6 +54,7 @@ public class UsersController : ControllerBase
 
     [Authorize]
     [EnableRateLimiting("upload")]
+    [RequestSizeLimit(MaxProfilePictureRequestSize)]
     [HttpPatch("me/ProfilePicture")]
     public async Task<ActionResult> AddOrUpdateProfilePicture(IFormFile image, CancellationToken cancellationToken = default)
     {
