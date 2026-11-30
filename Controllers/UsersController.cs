@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialMediaAppBackend.DTOs.User;
 using SocialMediaAppBackend.Mappings;
 using SocialMediaAppBackend.Models;
@@ -40,6 +41,7 @@ public class UsersController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("write")]
     [HttpPatch("me/Bio")]
     public async Task<ActionResult> AddOrUpdateBio(UserBioRequestDto userBioRequestDto, CancellationToken cancellationToken = default)
     {
@@ -49,6 +51,7 @@ public class UsersController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("upload")]
     [HttpPatch("me/ProfilePicture")]
     public async Task<ActionResult> AddOrUpdateProfilePicture(IFormFile image, CancellationToken cancellationToken = default)
     {

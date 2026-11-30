@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialMediaAppBackend.Services.Interfaces;
 using SocialMediaAppBackend.Extensions;
 using SocialMediaAppBackend.Results;
@@ -18,6 +19,7 @@ public class FollowsController : ControllerBase
         _followsService = followsService;
     }
 
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<ActionResult> FollowUser(int userId, CancellationToken cancellationToken = default)
     {
@@ -26,6 +28,7 @@ public class FollowsController : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting("write")]
     [HttpDelete]
     public async Task<ActionResult> UnfollowUser(int userId, CancellationToken cancellationToken = default)
     {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialMediaAppBackend.Results;
 using SocialMediaAppBackend.Services.Interfaces;
 
@@ -32,6 +33,7 @@ public class LikesController : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<ActionResult> LikePostResource(int postId, CancellationToken cancellationToken = default)
     {
@@ -40,6 +42,7 @@ public class LikesController : ControllerBase
         return result.ToActionResult(this);
     }
 
+    [EnableRateLimiting("write")]
     [HttpDelete]
     public async Task<ActionResult> UnlikePostResource(int postId, CancellationToken cancellationToken = default)
     {

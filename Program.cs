@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Amazon.S3;
@@ -232,12 +233,21 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 // Rate limiting
 int authPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitLimit", 10);
+int writePermitLimit = builder.Configuration.GetValue("RateLimiting:WritePermitLimit", 30);
+int uploadPermitLimit = builder.Configuration.GetValue("RateLimiting:UploadPermitLimit", 5);
 
 builder.Services.AddRateLimiter(options =>
 {
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            var retryAfterSeconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+            context.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString();
+        }
+
         await context.HttpContext.Response.WriteAsJsonAsync(
             new { message = "Too many requests. Please try again later." },
             cancellationToken);
@@ -249,6 +259,28 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = authPermitLimit,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+
+    options.AddPolicy("write", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = writePermitLimit,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+
+    options.AddPolicy("upload", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = uploadPermitLimit,
                 Window = TimeSpan.FromMinutes(1)
             }));
 });

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialMediaAppBackend.DTOs.Post;
 using SocialMediaAppBackend.Mappings;
 using SocialMediaAppBackend.Models;
@@ -51,6 +52,7 @@ public class PostsController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<ActionResult<PostResponseDto>> Create(PostRequestDto postRequestDto, CancellationToken cancellationToken = default)
     {
@@ -68,6 +70,7 @@ public class PostsController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("write")]
     [HttpDelete("{id}")]
     public async Task<ActionResult> Delete(int id, CancellationToken cancellationToken = default)
     {

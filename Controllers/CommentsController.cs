@@ -2,6 +2,7 @@ namespace SocialMediaAppBackend.Controllers;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialMediaAppBackend.DTOs.Comment;
 using SocialMediaAppBackend.Extensions;
 using SocialMediaAppBackend.Mappings;
@@ -21,6 +22,7 @@ public class CommentsController : ControllerBase
         _commentsService = commentsService;
     }
 
+    [EnableRateLimiting("write")]
     [HttpPost]
     public async Task<ActionResult<CommentResponseDto>> CreateNested(int postId, CommentRequestDto commentRequestDto, CancellationToken cancellationToken = default)
     {
