@@ -216,11 +216,12 @@ builder.Services.AddCors(options =>
 builder.Services.AddAuthorization();
 
 // Forwarded headers: the API is only reachable through Caddy (compose) or the
-// ingress (k8s), so trust the proxy-supplied X-Forwarded-For outside of local
-// development. This keeps the rate limiter partitioned by real client IP.
+// ingress (k8s), so trust the proxy-supplied forwarding headers outside of local
+// development. This keeps the rate limiter and request scheme/host correct
+// behind the reverse proxy.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
 
     if (!builder.Environment.IsDevelopment())
     {

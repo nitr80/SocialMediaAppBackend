@@ -245,6 +245,8 @@ services:
         reservations:
           cpus: "0.1"
           memory: 32M
+    environment:
+      DOMAIN: ${DOMAIN:-socialmediaapi.egeozturk.dev}
     ports:
       - "80:80"
       - "443:443"
