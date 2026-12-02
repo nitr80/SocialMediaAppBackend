@@ -4,9 +4,9 @@ WORKDIR /src
 
 COPY . .
 
-RUN dotnet restore
+RUN dotnet restore SocialMediaAppBackend.csproj
 
-RUN dotnet publish -c Release -o /app/publish
+RUN dotnet publish SocialMediaAppBackend.csproj -c Release -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 
