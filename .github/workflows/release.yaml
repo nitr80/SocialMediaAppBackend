@@ -9,12 +9,52 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  build:
+  build-and-scan:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Check vulnerable NuGet packages
+        run: |
+          set -euo pipefail
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable-packages.txt
+          if grep -q "has the following vulnerable packages" vulnerable-packages.txt; then
+            echo "::error::Vulnerable NuGet packages were found."
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: |
+            nitr80/socialmediaappbackend-api:${{ github.sha }}
+            nitr80/socialmediaappbackend-api:latest
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'nitr80/socialmediaappbackend-api:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: false
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
 
       - name: Login to Docker Hub
         uses: docker/login-action@v3
@@ -22,18 +62,14 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            nitr80/socialmediaappbackend-api:${{ github.sha }}
-            nitr80/socialmediaappbackend-api:latest
+      - name: Push image
+        run: |
+          docker push nitr80/socialmediaappbackend-api:${{ github.sha }}
+          docker push nitr80/socialmediaappbackend-api:latest
 
-  # Runs only after the image is pushed, so the VPS can never pull a stale image.
+  # Runs only after the image is scanned and pushed, so the VPS can never pull a stale or vulnerable image.
   deploy:
-    needs: build
+    needs: build-and-scan
     runs-on: ubuntu-latest
 
     steps:
