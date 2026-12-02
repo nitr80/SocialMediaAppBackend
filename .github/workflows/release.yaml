@@ -41,9 +41,76 @@ jobs:
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
+            set -eu
             cd ~/my-api
+
+            target_tag="${{ github.sha }}"
+            api_container="$(docker compose ps -q api 2>/dev/null || true)"
+            previous_tag=""
+            if [ -n "$api_container" ]; then
+              previous_image_id="$(docker inspect --format '{{.Image}}' "$api_container" 2>/dev/null || true)"
+              if [ -n "$previous_image_id" ]; then
+                previous_tag="$(docker inspect --format '{{range .RepoTags}}{{println .}}{{end}}' "$previous_image_id" 2>/dev/null | sed -n 's#^.*:##p' | grep -v '^latest$' | head -n1 || true)"
+              fi
+              if [ -z "$previous_tag" ]; then
+                previous_image="$(docker inspect --format '{{.Config.Image}}' "$api_container" 2>/dev/null || true)"
+                previous_tag="${previous_image##*:}"
+              fi
+            fi
+            if [ "$previous_tag" = "latest" ] || [ "$previous_tag" = "$target_tag" ]; then
+              previous_tag=""
+            fi
+            echo "Previous deployed image tag: ${previous_tag:-<none>}"
+
             git pull --ff-only
-            export IMAGE_TAG=${{ github.sha }}
+
+            health_host="$(grep -E '^DOMAIN=' .env 2>/dev/null | cut -d= -f2- | tr -d '\r' | tail -n1 || true)"
+            health_url="${HEALTH_URL:-https://${health_host:-socialmediaapi.egeozturk.dev}/health/ready}"
+            health_attempts="${HEALTH_MAX_ATTEMPTS:-24}"
+            health_interval="${HEALTH_INTERVAL_SECONDS:-5}"
+
+            rollback() {
+              if [ -z "$previous_tag" ]; then
+                echo "No previous immutable image tag was captured; rollback is not possible."
+                return 0
+              fi
+
+              echo "Rolling back API to image tag: $previous_tag"
+              export IMAGE_TAG="$previous_tag"
+              docker compose pull api migration || true
+              docker compose up -d --no-deps api || true
+              docker compose ps api || true
+            }
+
+            export IMAGE_TAG="$target_tag"
             docker compose pull
-            docker compose up -d
+
+            deployment_ok=0
+            if docker compose up -d; then
+              attempt=1
+              while [ "$attempt" -le "$health_attempts" ]; do
+                if curl -fsS --connect-timeout 5 --max-time 10 "$health_url" >/dev/null; then
+                  deployment_ok=1
+                  break
+                fi
+
+                echo "Health check attempt $attempt/$health_attempts failed for $health_url"
+                attempt=$((attempt + 1))
+                if [ "$attempt" -le "$health_attempts" ]; then
+                  sleep "$health_interval"
+                fi
+              done
+            else
+              echo "docker compose up failed."
+            fi
+
+            if [ "$deployment_ok" -ne 1 ]; then
+              echo "Deployment health gate failed for $health_url"
+              docker compose ps || true
+              docker compose logs --tail=200 api || true
+              rollback
+              exit 1
+            fi
+
+            echo "Deployment healthy: $health_url"
             docker image prune -f --filter "until=168h"
