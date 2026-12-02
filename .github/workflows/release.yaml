@@ -70,6 +70,10 @@ jobs:
             health_interval="${HEALTH_INTERVAL_SECONDS:-5}"
 
             rollback() {
+              echo "WARNING: Automatic rollback is API-only (forward-only migration strategy)."
+              echo "WARNING: Database migrations from this deploy may already be applied; the DB may be ahead of the rolled-back API."
+              echo "WARNING: If the old API is incompatible with the current schema, fix forward or perform manual DB recovery."
+
               if [ -z "$previous_tag" ]; then
                 echo "No previous immutable image tag was captured; rollback is not possible."
                 return 0
@@ -106,6 +110,7 @@ jobs:
 
             if [ "$deployment_ok" -ne 1 ]; then
               echo "Deployment health gate failed for $health_url"
+              echo "NOTE: docker compose up -d may have applied EF Core migrations before the API became unhealthy."
               docker compose ps || true
               docker compose logs --tail=200 api || true
               rollback
