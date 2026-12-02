@@ -70,6 +70,7 @@ jobs:
   # Runs only after the image is scanned and pushed, so the VPS can never pull a stale or vulnerable image.
   deploy:
     needs: build-and-scan
+    environment: production
     runs-on: ubuntu-latest
 
     steps:

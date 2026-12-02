@@ -32,8 +32,15 @@ jobs:
       - name: Build
         run: dotnet build --no-restore
 
-      - name: Test
-        run: dotnet test --no-build
+      - name: Test with coverage
+        run: dotnet test Tests/SocialMediaAppBackend.Tests.csproj --no-build -- --coverage --coverage-output-format cobertura --results-directory TestResults/Coverage
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-unit
+          path: Tests/TestResults/Coverage/**/*.cobertura.xml
+          if-no-files-found: error
 
   integration-tests:
     runs-on: ubuntu-latest
