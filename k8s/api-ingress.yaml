@@ -16,7 +16,7 @@ spec:
   ingressClassName: nginx
 
   rules:
-    - host: api.localhost
+    - host: socialmediaapi.egeozturk.dev
 
       http:
         paths:

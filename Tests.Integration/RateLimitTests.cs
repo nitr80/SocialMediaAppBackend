@@ -31,11 +31,11 @@ public sealed class RateLimitTests : IntegrationTestBase
 
         for (int i = 0; i < limit; i++)
         {
-            HttpResponseMessage allowed = await client.PostAsJsonAsync("/Auth/Login", request);
+            HttpResponseMessage allowed = await client.PostAsJsonAsync("/v1/Auth/Login", request);
             Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
         }
 
-        HttpResponseMessage blocked = await client.PostAsJsonAsync("/Auth/Login", request);
+        HttpResponseMessage blocked = await client.PostAsJsonAsync("/v1/Auth/Login", request);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
     }

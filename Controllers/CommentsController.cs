@@ -1,5 +1,6 @@
 namespace SocialMediaAppBackend.Controllers;
 
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,7 +12,8 @@ using SocialMediaAppBackend.Results;
 using SocialMediaAppBackend.Services.Interfaces;
 
 [ApiController]
-[Route("Posts/{postId}/Comments")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/Posts/{postId}/Comments")]
 [Authorize]
 public class CommentsController : ControllerBase
 {

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Amazon.S3;
+using Asp.Versioning;
 using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -63,6 +64,18 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddControllers();
 
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = false;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+}).AddMvc().AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+}).AddOpenApi();
+
 // Automatic model validation ([ApiController]) otherwise returns the default
 // ValidationProblemDetails shape. Emit the same { message } body as the
 // Result<T> convention so clients parse one error format.
@@ -88,9 +101,6 @@ builder.Services
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
     .AddDbContextCheck<AppDbContext>("database", tags: ["ready"])
     .AddCheck<BlobStorageHealthCheck>("blobstorage", tags: ["ready"]);
-
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
 
 // Services
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -155,8 +165,20 @@ builder.Services.AddDbContextPool<AppDbContext>(options =>
 }, poolSize: 25);
 
 // Options
-builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("JwtOptions"));
-builder.Services.Configure<BlobStorageOptions>(builder.Configuration.GetSection(BlobStorageOptions.SectionName));
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection("JwtOptions"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddOptions<BlobStorageOptions>()
+    .Bind(builder.Configuration.GetSection(BlobStorageOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddOptions<RateLimitingOptions>()
+    .Bind(builder.Configuration.GetSection(RateLimitingOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 // Auth
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -193,11 +215,10 @@ else
         throw new InvalidOperationException("CorsOptions:AllowedOrigins must be configured outside of Development.");
     }
 
-    // TODO uncomment after getting a domain name and configuring it in the caddyfile
-    // if (builder.Environment.IsProduction() && configuredOrigins.Any(origin => !origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
-    // {
-    //     throw new InvalidOperationException("CorsOptions:AllowedOrigins must only use HTTPS in Production.");
-    // }
+    if (configuredOrigins.Any(origin => !origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+    {
+        throw new InvalidOperationException("CorsOptions:AllowedOrigins must only use HTTPS outside of Development.");
+    }
 
     allowedOrigins = configuredOrigins;
 }
@@ -234,9 +255,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 // Rate limiting
-int authPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitLimit", 10);
-int writePermitLimit = builder.Configuration.GetValue("RateLimiting:WritePermitLimit", 30);
-int uploadPermitLimit = builder.Configuration.GetValue("RateLimiting:UploadPermitLimit", 5);
+RateLimitingOptions rateLimitingOptions =
+    builder.Configuration.GetSection(RateLimitingOptions.SectionName).Get<RateLimitingOptions>()
+    ?? new RateLimitingOptions();
+
+int authPermitLimit = rateLimitingOptions.AuthPermitLimit;
+int writePermitLimit = rateLimitingOptions.WritePermitLimit;
+int uploadPermitLimit = rateLimitingOptions.UploadPermitLimit;
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -326,7 +351,7 @@ app.UseObservability();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().WithDocumentPerVersion();
     app.UseSwagger();
     app.UseSwaggerUI();
 }

@@ -72,15 +72,17 @@ Refresh tokens are used to obtain a new access token when the current access tok
 
 ## API Overview
 
+Application endpoints are versioned under `/v1`.
+
 | Area | Endpoints |
 | --- | --- |
-| Authentication | `POST /Auth/Register`, `/Auth/Login`, `/Auth/Refresh`, `/Auth/Logout` |
-| Users | `GET /Users/{id}`, `GET /Users?search=`, `PATCH /Users/me/Bio`, `PATCH /Users/me/ProfilePicture` |
-| Posts | `GET /Posts`, `GET /Posts/{id}`, `POST /Posts`, `DELETE /Posts/{id}` |
-| Post likes | `GET/POST/DELETE /Posts/{postId}/Likes`, `GET /Posts/me/Likes` |
-| Comments | `GET/POST /Posts/{postId}/Comments` |
-| Comment likes | `GET/POST/DELETE /Comments/{commentId}/Likes`, `GET /Comments/me/{postId}/Likes` |
-| Follows | `POST/DELETE /Users/{userId}/Follows`, `GET /Users/{userId}/Follows/status` |
+| Authentication | `POST /v1/Auth/Register`, `/v1/Auth/Login`, `/v1/Auth/Refresh`, `/v1/Auth/Logout` |
+| Users | `GET /v1/Users/{id}`, `GET /v1/Users?search=`, `PATCH /v1/Users/me/Bio`, `PATCH /v1/Users/me/ProfilePicture` |
+| Posts | `GET /v1/Posts`, `GET /v1/Posts/{id}`, `POST /v1/Posts`, `DELETE /v1/Posts/{id}` |
+| Post likes | `GET/POST/DELETE /v1/Posts/{postId}/Likes`, `GET /v1/Posts/me/Likes` |
+| Comments | `GET/POST /v1/Posts/{postId}/Comments` |
+| Comment likes | `GET/POST/DELETE /v1/Comments/{commentId}/Likes`, `GET /v1/Comments/me/{postId}/Likes` |
+| Follows | `POST/DELETE /v1/Users/{userId}/Follows`, `GET /v1/Users/{userId}/Follows/status` |
 | Health | `GET /health/live`, `GET /health/ready`, `GET /health` (ready alias) |
 | Metrics | `GET /metrics` (Prometheus; internal only) |
 
@@ -210,9 +212,9 @@ BLOB_SECRET_KEY=<your-secret-key>
 BLOB_SERVICE_URL=<your-s3-endpoint>
 BLOB_PUBLIC_URL=<your-public-base-url>
 
-# Grafana (optional; defaults to admin/admin)
+# Grafana (password is required; there is no default)
 GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=admin
+GRAFANA_ADMIN_PASSWORD=<strong-password>
 
 # Database backups (optional; S3-compatible, e.g. Cloudflare R2)
 BACKUP_S3_ENDPOINT=<your-s3-endpoint>
@@ -273,7 +275,9 @@ Find a previous SHA in `git log` on `main`, or in the tag list for `nitr80/socia
 
 ## Configuration
 
-Application configuration can be provided through `appsettings.json`.
+Application configuration can be provided through `appsettings.json`. Outside local development, set `ASPNETCORE_ENVIRONMENT=Production`; `appsettings.Production.json` sets the public `AllowedHosts`. Options for JWT, blob storage and rate limits are validated when the application starts, so missing required values fail fast.
+
+Rate limits can be overridden with `RateLimiting__AuthPermitLimit`, `RateLimiting__WritePermitLimit` and `RateLimiting__UploadPermitLimit`. In production, `CorsOptions__AllowedOrigins__0` (and additional indexed values) must use `https://` origins.
 
 For local development, create a `.env` file in the project root with a JWT signing key and a PostgreSQL connection string:
 
@@ -285,6 +289,14 @@ ConnectionStrings__Default=Host=localhost;Port=5432;Database=socialmediaapp;User
 In the Docker Compose stack, a one-shot `migration` service applies the migrations (via the `--migrate` flag) before the API starts. The app targets **PostgreSQL 18**.
 
 In production, database traffic should be encrypted: append `SSL Mode=Require;Trust Server Certificate=false` to `ConnectionStrings__Default` when the PostgreSQL server has TLS enabled (for example a managed database). The bundled PostgreSQL container does not terminate TLS, so leave these parameters off for local Compose use.
+
+### Production secrets
+
+Never commit `.env`; it is already ignored by `.gitignore`. Do not put real secrets in `appsettings*.json` manifests.
+
+- **Docker Compose / VPS:** keep `.env` on the server (owner-only permissions) or provide values as environment variables at deploy time. The Compose stack requires `GRAFANA_ADMIN_PASSWORD` to be set and will not start Grafana without it.
+
+Secrets supplied this way include the JWT signing key, PostgreSQL password, blob storage credentials, backup S3 credentials, and `GRAFANA_ADMIN_PASSWORD`. Rotate any secret that was ever committed.
 
 ## Observability
 
@@ -386,7 +398,7 @@ histogram_quantile(
 - **Prometheus** is the default datasource. Exemplar storage is enabled and metric exemplars carry the `trace_id` label, which links a metric point to its trace in Jaeger.
 - **Loki** stores the API's JSON logs. Each log line carries the `@tr` trace ID, surfaced as a derived field.
 
-The default credentials are `admin`/`admin`; override them with `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`.
+Grafana has no default admin password. Set `GRAFANA_ADMIN_PASSWORD` (and optionally `GRAFANA_ADMIN_USER`) before starting the Compose stack.
 
 > **Security:** `/metrics` is not protected by authentication. Do not expose it publicly. Prometheus scrapes it over the internal Docker network. The bundled `Caddyfile` returns `404` for public `/metrics` requests.
 

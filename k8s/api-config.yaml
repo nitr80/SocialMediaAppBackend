@@ -6,5 +6,5 @@ metadata:
   name: socialmediaappbackend-api-config
 
 data:
-  ASPNETCORE_ENVIRONMENT: Docker
+  ASPNETCORE_ENVIRONMENT: Production
   ConnectionStrings__Default: Host=postgres;Port=5432;Database=socialmediaapp;Username=postgres;Password=$(POSTGRES_PASSWORD)

@@ -30,7 +30,7 @@ public sealed class AuthFlowTests : IntegrationTestBase
         string username = UniqueName("login");
         await RegisterAsync(client, username);
 
-        HttpResponseMessage response = await client.PostAsJsonAsync("/Auth/Login", new LoginDto
+        HttpResponseMessage response = await client.PostAsJsonAsync("/v1/Auth/Login", new LoginDto
         {
             Username = username,
             Password = Password
@@ -54,7 +54,7 @@ public sealed class AuthFlowTests : IntegrationTestBase
         string username = UniqueName("dup");
         await RegisterAsync(client, username);
 
-        HttpResponseMessage response = await client.PostAsJsonAsync("/Auth/Register", new RegisterDto
+        HttpResponseMessage response = await client.PostAsJsonAsync("/v1/Auth/Register", new RegisterDto
         {
             Username = username,
             Email = $"{username}@example.com",
@@ -72,7 +72,7 @@ public sealed class AuthFlowTests : IntegrationTestBase
         using ApiFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
 
-        HttpResponseMessage response = await client.GetAsync("/Posts");
+        HttpResponseMessage response = await client.GetAsync("/v1/Posts");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -92,7 +92,7 @@ public sealed class AuthFlowTests : IntegrationTestBase
         Authenticate(bob, bobAuth.AccessToken);
 
         // Alice creates a post.
-        HttpResponseMessage createResponse = await alice.PostAsJsonAsync("/Posts", new PostRequestDto
+        HttpResponseMessage createResponse = await alice.PostAsJsonAsync("/v1/Posts", new PostRequestDto
         {
             Content = "hello from alice"
         });
@@ -100,20 +100,20 @@ public sealed class AuthFlowTests : IntegrationTestBase
         PostResponseDto created = (await createResponse.Content.ReadFromJsonAsync<PostResponseDto>())!;
 
         // Bob likes and comments on it.
-        HttpResponseMessage likeResponse = await bob.PostAsync($"/Posts/{created.Id}/Likes", null);
+        HttpResponseMessage likeResponse = await bob.PostAsync($"/v1/Posts/{created.Id}/Likes", null);
         Assert.Equal(HttpStatusCode.OK, likeResponse.StatusCode);
 
         HttpResponseMessage commentResponse = await bob.PostAsJsonAsync(
-            $"/Posts/{created.Id}/Comments",
+            $"/v1/Posts/{created.Id}/Comments",
             new CommentRequestDto { Content = "nice one" });
         Assert.Equal(HttpStatusCode.Created, commentResponse.StatusCode);
 
         // Bob follows Alice.
-        HttpResponseMessage followResponse = await bob.PostAsync($"/Users/{aliceAuth.User.Id}/Follows", null);
+        HttpResponseMessage followResponse = await bob.PostAsync($"/v1/Users/{aliceAuth.User.Id}/Follows", null);
         Assert.Equal(HttpStatusCode.OK, followResponse.StatusCode);
 
         // Alice reads the post back and sees the aggregated counters.
-        HttpResponseMessage getResponse = await alice.GetAsync($"/Posts/{created.Id}");
+        HttpResponseMessage getResponse = await alice.GetAsync($"/v1/Posts/{created.Id}");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
         PostResponseDto fetched = (await getResponse.Content.ReadFromJsonAsync<PostResponseDto>())!;
         Assert.Equal("hello from alice", fetched.Content);
@@ -121,7 +121,7 @@ public sealed class AuthFlowTests : IntegrationTestBase
         Assert.Equal(1, fetched.CommentCount);
 
         // Bob's feed contains Alice's post because he follows her.
-        HttpResponseMessage feedResponse = await bob.GetAsync("/Posts");
+        HttpResponseMessage feedResponse = await bob.GetAsync("/v1/Posts");
         Assert.Equal(HttpStatusCode.OK, feedResponse.StatusCode);
         PagedList<PostResponseDto> feed =
             (await feedResponse.Content.ReadFromJsonAsync<PagedList<PostResponseDto>>())!;
@@ -142,13 +142,13 @@ public sealed class AuthFlowTests : IntegrationTestBase
         AuthResponseDto carolAuth = await RegisterAsync(carol, UniqueName("carol"));
         Authenticate(carol, carolAuth.AccessToken);
 
-        HttpResponseMessage createResponse = await alice.PostAsJsonAsync("/Posts", new PostRequestDto
+        HttpResponseMessage createResponse = await alice.PostAsJsonAsync("/v1/Posts", new PostRequestDto
         {
             Content = "private to followers"
         });
         PostResponseDto created = (await createResponse.Content.ReadFromJsonAsync<PostResponseDto>())!;
 
-        HttpResponseMessage response = await carol.GetAsync($"/Posts/{created.Id}");
+        HttpResponseMessage response = await carol.GetAsync($"/v1/Posts/{created.Id}");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Asp.Versioning;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ using SocialMediaAppBackend.DTOs;
 namespace SocialMediaAppBackend.Controllers;
 
 [ApiController]
-[Route("[controller]")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/[controller]")]
 public class PostsController : ControllerBase
 {
     private readonly IPostsService _postsService;

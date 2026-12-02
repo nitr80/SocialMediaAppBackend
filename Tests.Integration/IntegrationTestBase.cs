@@ -30,7 +30,7 @@ public abstract class IntegrationTestBase
 
     protected static async Task<AuthResponseDto> RegisterAsync(HttpClient client, string username)
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/Auth/Register", new RegisterDto
+        HttpResponseMessage response = await client.PostAsJsonAsync("/v1/Auth/Register", new RegisterDto
         {
             Username = username,
             Email = $"{username}@example.com",

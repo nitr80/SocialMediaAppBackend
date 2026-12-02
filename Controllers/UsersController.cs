@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,8 @@ using SocialMediaAppBackend.Services.Interfaces;
 namespace SocialMediaAppBackend.Controllers;
 
 [ApiController]
-[Route("[controller]")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/[controller]")]
 public class UsersController : ControllerBase
 {
     private const long MaxProfilePictureRequestSize = 6L * 1024 * 1024;

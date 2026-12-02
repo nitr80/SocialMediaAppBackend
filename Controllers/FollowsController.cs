@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,7 +9,8 @@ using SocialMediaAppBackend.Results;
 namespace SocialMediaAppBackend.Controllers;
 
 [ApiController]
-[Route("/Users/{userId}/[controller]")]
+[ApiVersion("1.0")]
+[Route("/v{version:apiVersion}/Users/{userId}/[controller]")]
 [Authorize]
 public class FollowsController : ControllerBase
 {

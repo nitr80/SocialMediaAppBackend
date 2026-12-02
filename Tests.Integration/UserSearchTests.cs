@@ -35,14 +35,14 @@ public sealed class UserSearchTests : IntegrationTestBase
 
         // Uppercase query must still match the lowercase stored username.
         List<UserPublicDto>? matches =
-            await bob.GetFromJsonAsync<List<UserPublicDto>>($"/Users?search={aliceName.ToUpperInvariant()}");
+            await bob.GetFromJsonAsync<List<UserPublicDto>>($"/v1/Users?search={aliceName.ToUpperInvariant()}");
 
         Assert.NotNull(matches);
         Assert.Contains(matches!, u => u.Username == aliceName);
 
         // Searching for your own name excludes yourself.
         List<UserPublicDto>? selfMatches =
-            await bob.GetFromJsonAsync<List<UserPublicDto>>($"/Users?search={bobName}");
+            await bob.GetFromJsonAsync<List<UserPublicDto>>($"/v1/Users?search={bobName}");
 
         Assert.NotNull(selfMatches);
         Assert.DoesNotContain(selfMatches!, u => u.Username == bobName);

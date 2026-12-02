@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using SocialMediaAppBackend.Extensions;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,8 @@ using SocialMediaAppBackend.Results;
 using SocialMediaAppBackend.Services.Interfaces;
 
 [ApiController]
-[Route("Posts/{postId}/Likes")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/Posts/{postId}/Likes")]
 [Authorize]
 public class LikesController : ControllerBase
 {
@@ -25,7 +27,7 @@ public class LikesController : ControllerBase
         return result.ToActionResult(this);
     }
 
-    [HttpGet("/Posts/me/Likes")]
+    [HttpGet("/v{version:apiVersion}/Posts/me/Likes")]
     public async Task<ActionResult<List<int>>> GetAll(CancellationToken cancellationToken = default)
     {
         Result<List<int>> result = await _likesService.GetAllLikedPostIdsByUserId(User.GetUserId(), cancellationToken);
